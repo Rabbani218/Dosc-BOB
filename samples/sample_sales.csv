@@ -1,0 +1,7 @@
+order_id,order_date,region,category,product_name,quantity,unit_price_idr,discount_pct,customer_email
+ORD-901,2026-12-01,Jakarta,Electronics,SmartWatch Pro X2,2,1450000,5,arif.hidayat@corp.id
+ORD-902,2026-12-02,Surabaya,Audio,Earbuds ANC Lite,4,420000,10,dewi.lestari@mail.com
+ORD-903,2026-12-03,Bandung,Electronics,SmartWatch Pro X2,1,1450000,0,fajar.nugroho@tech.id
+ORD-904,2026-12-05,Jakarta,Accessories,USB-C Hub 8-in-1,6,310000,5,maya.putri@studio.co.id
+ORD-905,2026-12-07,Medan,Audio,Earbuds ANC Lite,3,420000,15,rizky.pratama@gmail.com
+ORD-906,2026-12-09,Jakarta,Electronics,Mechanical Keyboard K8,2,890000,0,sinta.w@enterprise.id

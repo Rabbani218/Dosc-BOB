@@ -1,0 +1,25 @@
+CURRICULUM VITAE
+Nama Lengkap: Nadia Putri Maharani
+Posisi Dilamar: Junior Data Engineer
+Domisili: Bandung, Jawa Barat
+Email: nadia.maharani@email.com
+No. HP: 0857-9988-1122
+NIK: 3273014506990004
+LinkedIn: linkedin.com/in/nadiaputri-data
+
+RINGKASAN PROFIL
+Lulusan Teknik Informatika dengan pengalaman 2 tahun membangun pipeline data berbasis Python, SQL, dan BigQuery untuk kebutuhan analitik e-commerce.
+
+PENGALAMAN KERJA
+- Data Engineer Intern di PT Retail Cerdas Indonesia (Jan 2025 - Des 2025): Mengotomasi 15 pipeline ETL harian dan memangkas waktu pelaporan sebesar 40%.
+- Asisten Laboratorium Basis Data di Institut Teknologi Nusantara (Agu 2023 - Des 2024): Membimbing 80 mahasiswa praktikum PostgreSQL dan pemodelan relasional.
+
+PENDIDIKAN
+S1 Teknik Informatika, Institut Teknologi Nusantara (2020 - 2024), IPK: 3.82/4.00
+
+KEAHLIAN TEKNIS
+Python, SQL, PostgreSQL, Apache Airflow, dbt, Docker, Looker Studio, Git
+
+SERTIFIKASI
+- IBM SkillsBuild: Getting Started with Data (2026)
+- Google Cloud Associate Data Practitioner (2025)

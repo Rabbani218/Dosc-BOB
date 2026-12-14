@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuBase — Document-to-Database Agent Workbench</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Carbon Top Shell -->
+  <header class="shell-header">
+    <div class="shell-brand">
+      <span class="shell-prefix">IBM SkillsBuild</span>
+      <span class="shell-divider">/</span>
+      <span class="shell-title">DocuBase</span>
+      <span class="shell-env">v2.0</span>
+    </div>
+
+    <div class="shell-controls">
+      <div class="control-group">
+        <label for="dialectSelect" class="control-label">Dialect</label>
+        <select id="dialectSelect" class="shell-select" aria-label="SQL Dialect">
+          <option value="PostgreSQL">PostgreSQL</option>
+          <option value="MySQL">MySQL</option>
+          <option value="SQLite">SQLite</option>
+        </select>
+      </div>
+
+      <label class="switch-control" title="Otomatis menyamarkan NIK, NPWP, email, nomor HP, dan rekening bank">
+        <input type="checkbox" id="piiToggle" checked />
+        <span class="switch-track"></span>
+        <span class="switch-text">PII Masking</span>
+      </label>
+
+      <button id="engineBadgeBtn" class="shell-btn" type="button">
+        <span class="indicator-dot" id="engineStatusDot"></span>
+        <span id="engineStatusText">Local Engine</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- App Body: Sidebar Nav + Main Viewport -->
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigasi Utama">
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-view="workbench">
+          <span class="nav-code">01</span>
+          <span class="nav-label">Workbench</span>
+        </button>
+        <button type="button" class="nav-item" data-view="tables">
+          <span class="nav-code">02</span>
+          <span class="nav-label">Tables &amp; Edit</span>
+          <span class="nav-count" id="navTableCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="sql">
+          <span class="nav-code">03</span>
+          <span class="nav-label">SQL Console</span>
+        </button>
+        <button type="button" class="nav-item" data-view="schema">
+          <span class="nav-code">04</span>
+          <span class="nav-label">Schema &amp; ERD</span>
+        </button>
+        <button type="button" class="nav-item" data-view="audit">
+          <span class="nav-code">05</span>
+          <span class="nav-label">Audit &amp; PII</span>
+          <span class="nav-count" id="navAuditCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="prompts">
+          <span class="nav-code">06</span>
+          <span class="nav-label">Prompt Spec</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-meta">Track: Data · IBM Bob</div>
+        <div class="sidebar-meta">Guardrail: Human-in-the-loop</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- Telemetry Strip -->
+      <section class="metrics-strip" aria-label="Metrik Pipeline">
+        <div class="metric-cell">
+          <span class="metric-label">Documents</span>
+          <strong class="metric-value" id="kpiDocs">0</strong>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Tables</span>
+          <strong class="metric-value" id="kpiTables">0</strong>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Records</span>
+          <strong class="metric-value" id="kpiRecords">0</strong>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Avg Confidence</span>
+          <strong class="metric-value" id="kpiConfidence">—</strong>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">PII Redacted</span>
+          <strong class="metric-value metric-teal" id="kpiPii">0</strong>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 01: WORKBENCH (Ingestion + Pipeline + Playground)
+           =================================================== -->
+      <section class="view-section active" id="view-workbench">
+        <div class="split-workbench">
+          <!-- Left: Ingestion & Multi-Agent Trace -->
+          <div class="pane">
+            <div class="pane-header">
+              <div>
+                <h2 class="pane-title">Document Ingestion</h2>
+                <p class="pane-subtitle">Unggah <code>.txt</code>, <code>.csv</code>, <code>.json</code>, <code>.md</code> atau gunakan sampel terkurasi.</p>
+              </div>
+              <button type="button" id="loadAllSamplesBtn" class="btn-outline-sm">Batch Run (4)</button>
+            </div>
+
+            <div class="sample-strip">
+              <button type="button" class="sample-btn" data-sample="invoice">Invoice (.txt)</button>
+              <button type="button" class="sample-btn" data-sample="cv">CV Kandidat (.txt)</button>
+              <button type="button" class="sample-btn" data-sample="feedback">Feedback (.txt)</button>
+              <button type="button" class="sample-btn" data-sample="sales">Sales Data (.csv)</button>
+            </div>
+
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept=".txt,.csv,.json,.md,.log" hidden />
+              <span class="dropzone-main">Drop file di sini atau <u>pilih dari komputer</u></span>
+              <span id="fileNameLabel" class="dropzone-meta">Belum ada file dipilih</span>
+            </div>
+
+            <label for="docInput" class="sr-only">Konten Dokumen</label>
+            <textarea
+              id="docInput"
+              class="code-editor"
+              rows="9"
+              placeholder="Tempel teks dokumen bisnis, CSV, atau JSON di sini... (Tekan Ctrl+Enter untuk menjalankan pipeline)"
+            ></textarea>
+
+            <div class="pane-actions">
+              <button type="button" id="runAgentBtn" class="btn-primary">Run Agent Pipeline</button>
+              <button type="button" id="clearDbBtn" class="btn-ghost">Reset State</button>
+              <span class="shortcut-hint">Ctrl + Enter</span>
+            </div>
+
+            <!-- 4-Stage Pipeline Trace -->
+            <div class="trace-block">
+              <div class="trace-header">
+                <h3>Execution Trace</h3>
+                <span class="trace-total" id="traceTotalTime">0 ms</span>
+              </div>
+              <ol class="trace-list">
+                <li class="trace-item" id="step-1" data-state="idle">
+                  <span class="trace-dot"></span>
+                  <div class="trace-info">
+                    <div class="trace-top">
+                      <strong>01 · Classifier &amp; Schema Planner</strong>
+                      <span class="trace-meta" id="step-1-status">Idle</span>
+                    </div>
+                    <p class="trace-desc" id="step-1-detail">Klasifikasi dokumen &amp; normalisasi skema tabel relasional.</p>
+                  </div>
+                </li>
+                <li class="trace-item" id="step-2" data-state="idle">
+                  <span class="trace-dot"></span>
+                  <div class="trace-info">
+                    <div class="trace-top">
+                      <strong>02 · Entity Extractor &amp; Type Inference</strong>
+                      <span class="trace-meta" id="step-2-status">Idle</span>
+                    </div>
+                    <p class="trace-desc" id="step-2-detail">Ekstraksi entitas kunci, relasi 1:N, tipe kolom, &amp; skor confidence.</p>
+                  </div>
+                </li>
+                <li class="trace-item" id="step-3" data-state="idle">
+                  <span class="trace-dot"></span>
+                  <div class="trace-info">
+                    <div class="trace-top">
+                      <strong>03 · Guardrail Validator &amp; PII Masking</strong>
+                      <span class="trace-meta" id="step-3-status">Idle</span>
+                    </div>
+                    <p class="trace-desc" id="step-3-detail">Validasi aritmetika, deteksi anomali, &amp; redaksi PII sensitif.</p>
+                  </div>
+                </li>
+                <li class="trace-item" id="step-4" data-state="idle">
+                  <span class="trace-dot"></span>
+                  <div class="trace-info">
+                    <div class="trace-top">
+                      <strong>04 · SQL Compiler &amp; DB Loader</strong>
+                      <span class="trace-meta" id="step-4-status">Idle</span>
+                    </div>
+                    <p class="trace-desc" id="step-4-detail">Kompilasi DDL/DML sesuai dialek &amp; pemuatan ke in-memory DB.</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Agent Playground -->
+          <div class="pane pane-playground">
+            <div class="pane-header">
+              <div>
+                <h2 class="pane-title">Agent Playground</h2>
+                <p class="pane-subtitle">Tanya data hasil ekstraksi, verifikasi anomali, atau generate SQL siap eksekusi.</p>
+              </div>
+              <button type="button" id="clearChatBtn" class="btn-ghost-sm">Clear Log</button>
+            </div>
+
+            <div class="chat-feed" id="chatWindow" aria-live="polite">
+              <div class="msg msg-agent">
+                <div class="msg-head"><span>DocuBase Agent</span><span>System</span></div>
+                <div class="msg-body">
+                  Sistem siap. Pilih salah satu sampel di panel kiri lalu klik <strong>Run Agent Pipeline</strong> (atau klik <strong>Batch Run (4)</strong> untuk memproses seluruh sampel sekaligus).<br /><br />
+                  Semua jawaban di Playground ini terikat langsung pada record database aktif (<em>grounded</em>) dan tidak mengarang data di luar dokumen sumber.
+                </div>
+              </div>
+            </div>
+
+            <div class="preset-bar">
+              <button type="button" class="preset-btn" data-prompt="Ringkas seluruh tabel dan metrik utama di database aktif.">Ringkas DB</button>
+              <button type="button" class="preset-btn" data-prompt="Buatkan query SQL analitik untuk data yang sudah diekstrak.">Generate SQL</button>
+              <button type="button" class="preset-btn" data-prompt="Audit anomali data, keluhan kritis, dan status perlindungan PII.">Audit &amp; PII</button>
+              <button type="button" class="preset-btn" data-prompt="Berikan rekomendasi tindak lanjut bisnis berbasis data di database.">Action Items</button>
+            </div>
+
+            <form class="chat-composer" id="chatForm">
+              <input
+                type="text"
+                id="chatInput"
+                class="composer-input"
+                placeholder="Tanya tentang invoice, kandidat, sentimen, atau minta query SQL..."
+                autocomplete="off"
+              />
+              <button type="submit" class="btn-primary">Send</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 02: TABLES & INLINE HUMAN-IN-THE-LOOP EDITING
+           =================================================== -->
+      <section class="view-section" id="view-tables">
+        <div class="pane">
+          <div class="pane-header">
+            <div>
+              <h2 class="pane-title">Relational Database Explorer</h2>
+              <p class="pane-subtitle">Klik langsung sel data untuk koreksi <em>human-in-the-loop</em>; perubahan otomatis menyinkronkan skrip SQL &amp; ekspor.</p>
+            </div>
+            <div class="toolbar-right">
+              <input type="search" id="tableSearchInput" class="search-input" placeholder="Filter baris..." />
+              <button type="button" id="exportJsonBtn" class="btn-outline-sm">Export JSON</button>
+              <button type="button" id="exportCsvBtn" class="btn-outline-sm">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="table-tabs" id="tablePills">
+            <span class="muted-note">Belum ada tabel. Jalankan pipeline pada menu Workbench terlebih dahulu.</span>
+          </div>
+
+          <div class="grid-scroll" id="tableContainer">
+            <div class="empty-box">Tabel hasil ekstraksi akan muncul di sini.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 03: INTERACTIVE SQL CONSOLE + DDL/DML COMPILER
+           =================================================== -->
+      <section class="view-section" id="view-sql">
+        <div class="sql-split">
+          <!-- Interactive Query Runner -->
+          <div class="pane">
+            <div class="pane-header">
+              <div>
+                <h2 class="pane-title">Interactive SQL Console</h2>
+                <p class="pane-subtitle">Eksekusi query <code>SELECT</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>ORDER BY</code>, <code>SUM/AVG/COUNT</code> langsung pada tabel aktif.</p>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="runSqlBtn" class="btn-primary">Execute Query</button>
+              </div>
+            </div>
+
+            <div class="sample-strip" id="sqlPresetsBar">
+              <button type="button" class="sample-btn sql-preset" data-sql="SELECT * FROM invoices;">All Invoices</button>
+              <button type="button" class="sample-btn sql-preset" data-sql="SELECT product_name, sentiment, COUNT(*) AS total_reviews, AVG(rating) AS avg_rating FROM customer_feedback GROUP BY product_name, sentiment ORDER BY avg_rating ASC;">Sentiment Summary</button>
+              <button type="button" class="sample-btn sql-preset" data-sql="SELECT region, COUNT(*) AS orders, SUM(quantity) AS total_qty FROM sales_orders GROUP BY region ORDER BY total_qty DESC;">Sales by Region</button>
+              <button type="button" class="sample-btn sql-preset" data-sql="SELECT full_name, target_role, gpa, technical_skills FROM candidates;">Candidates</button>
+            </div>
+
+            <textarea id="sqlQueryInput" class="code-editor" rows="5" spellcheck="false">SELECT product_name, sentiment, COUNT(*) AS total_reviews, AVG(rating) AS avg_rating
+FROM customer_feedback
+GROUP BY product_name, sentiment
+ORDER BY avg_rating ASC;</textarea>
+
+            <div class="query-status-bar">
+              <span id="sqlExecMeta">Ready · Jalankan Batch Run (4) di Workbench lalu klik Execute Query.</span>
+            </div>
+
+            <div class="grid-scroll sql-result-scroll" id="sqlResultContainer">
+              <div class="empty-box">Hasil eksekusi query SQL akan ditampilkan di sini.</div>
+            </div>
+          </div>
+
+          <!-- Generated DDL/DML Script -->
+          <div class="pane">
+            <div class="pane-header">
+              <div>
+                <h2 class="pane-title" id="sqlTitle">Generated DDL &amp; DML (PostgreSQL)</h2>
+                <p class="pane-subtitle">Skrip migrasi siap pakai yang tersinkronisasi dengan hasil ekstraksi &amp; koreksi manual.</p>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" id="copySqlBtn" class="btn-outline-sm">Copy SQL</button>
+                <button type="button" id="downloadSqlBtn" class="btn-outline-sm">Download .sql</button>
+              </div>
+            </div>
+            <pre class="code-viewer" id="sqlOutput">-- Belum ada skema. Jalankan pipeline di Workbench.</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 04: SCHEMA & ERD VISUALIZER
+           =================================================== -->
+      <section class="view-section" id="view-schema">
+        <div class="pane">
+          <div class="pane-header">
+            <div>
+              <h2 class="pane-title">Relational Schema &amp; Entity Relationships</h2>
+              <p class="pane-subtitle">Visualisasi otomatis struktur kolom, tipe SQL, Primary Key (PK), Foreign Key (FK), dan relasi antar-tabel.</p>
+            </div>
+          </div>
+          <div id="erdContainer" class="erd-grid">
+            <div class="empty-box">Skema relasional &amp; diagram entitas akan terbentuk otomatis setelah dokumen diproses.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 05: RESPONSIBLE AI AUDIT & PII COMPLIANCE LOG
+           =================================================== -->
+      <section class="view-section" id="view-audit">
+        <div class="pane">
+          <div class="pane-header">
+            <div>
+              <h2 class="pane-title">Responsible AI Audit &amp; PII Compliance Log</h2>
+              <p class="pane-subtitle">Jejak audit terstruktur untuk deteksi PII, verifikasi aritmetika, anomali bisnis, dan koreksi manual pengguna.</p>
+            </div>
+          </div>
+          <div class="grid-scroll" id="auditContainer">
+            <div class="empty-box">Belum ada catatan audit. Proses dokumen untuk melihat log validasi dan redaksi PII.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           VIEW 06: PROMPT ARCHITECTURE & ITERATION SPEC
+           =================================================== -->
+      <section class="view-section" id="view-prompts">
+        <div class="pane">
+          <div class="pane-header">
+            <div>
+              <h2 class="pane-title">Prompt Layering &amp; Targeted Refinement Spec</h2>
+              <p class="pane-subtitle">Dokumentasi arsitektur 3-layer prompt IBM Bob yang digunakan untuk merancang dan menyempurnakan DocuBase.</p>
+            </div>
+          </div>
+
+          <div class="spec-grid">
+            <article class="spec-card">
+              <div class="spec-kicker">LAYER 01 · ROLE &amp; CONTEXT</div>
+              <h3>Persona &amp; Technology Boundary</h3>
+              <p>Menetapkan peran <em>Senior Data Engineer &amp; Agentic AI Architect</em> untuk domain Document-to-Database ETL (Invoice, CV, Feedback, CSV) menggunakan HTML5, CSS3, dan Vanilla JS modular tanpa ketergantungan framework eksternal.</p>
+            </article>
+            <article class="spec-card">
+              <div class="spec-kicker">LAYER 02 · TASK &amp; ORCHESTRATION</div>
+              <h3>4-Stage Agent Pipeline &amp; SQL Execution</h3>
+              <p>Memecah proses menjadi 4 agen berurutan (Classifier &amp; Schema Planner → Entity Extractor &amp; Type Inference → Guardrail Validator &amp; PII Masking → SQL Compiler &amp; Loader), dilengkapi SQL Console interaktif, ERD visualizer, inline cell editing, dan Playground QA.</p>
+            </article>
+            <article class="spec-card">
+              <div class="spec-kicker">LAYER 03 · CONSTRAINTS &amp; GUARDRAILS</div>
+              <h3>Anti-Hallucination, Privacy &amp; Fallback</h3>
+              <p>Mewajibkan nilai kosong diisi <code>NULL</code> tanpa fabrikasi, masking otomatis PII (NIK, NPWP, email, HP, rekening), validasi aritmetika invoice, audit trail transparan, dan fallback deterministik ketika API eksternal tidak tersedia.</p>
+            </article>
+          </div>
+
+          <div class="iteration-table-wrap">
+            <h3 class="sub-heading">Riwayat Iterasi Prompt (Targeted Refinement)</h3>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Versi</th>
+                  <th>Layer Direvisi</th>
+                  <th>Masalah Ditemukan</th>
+                  <th>Perubahan Diterapkan</th>
+                  <th>Dampak Terukur</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>v1.0</code></td>
+                  <td>Baseline Monolitik</td>
+                  <td>Output tabel generik, tidak ada pemisahan agen, data NIK/NPWP terekspos mentah.</td>
+                  <td>Pemecahan prompt menjadi 3 layer terpisah dengan spesifikasi output deterministik.</td>
+                  <td>Struktur kode modular &amp; ekstraksi konsisten lintas dokumen.</td>
+                </tr>
+                <tr>
+                  <td><code>v2.0</code></td>
+                  <td>Layer 2 (Task)</td>
+                  <td>Pengguna hanya bisa melihat teks SQL statis tanpa menguji query atau memverifikasi relasi tabel.</td>
+                  <td>Menambahkan 4-stage trace, relasi 1:N (<code>invoices</code> → <code>invoice_items</code>), Interactive SQL Console, ERD Viewer, &amp; Agent Playground.</td>
+                  <td>Workflow end-to-end dapat diuji langsung (ingest → query → audit) di browser.</td>
+                </tr>
+                <tr>
+                  <td><code>v3.0</code></td>
+                  <td>Layer 3 (Guardrail)</td>
+                  <td>Risiko kesalahan ekstraksi finansial, bug regex subtotal pada item baris, &amp; format rekening bertanda hubung tidak ter-masking.</td>
+                  <td>Menambahkan regex strict line-anchor untuk Subtotal, normalisasi digit untuk PII rekening/NPWP, inline human-in-the-loop editing, &amp; Audit Log.</td>
+                  <td>100% field PII terdeteksi &amp; ter-masking; validasi aritmetika invoice akurat.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Engine Settings Modal -->
+  <div class="modal-backdrop hidden" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modalTitle">Inference Engine Configuration</h3>
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="Tutup">&times;</button>
+      </div>
+      <p class="modal-copy">
+        Default mode menggunakan <strong>Local Agent Engine</strong> (deterministik, offline, 0 ms network overhead). Masukkan <strong>Gemini API Key</strong> opsional jika ingin mengaktifkan LLM live pada Agent Playground.
+      </p>
+      <label for="geminiKeyInput" class="field-label">Google Gemini API Key (Opsional)</label>
+      <input type="password" id="geminiKeyInput" class="field-input" placeholder="AIzaSy..." />
+      <label for="geminiModelSelect" class="field-label">Model</label>
+      <select id="geminiModelSelect" class="field-input">
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+      </select>
+      <div class="modal-foot">
+        <button type="button" id="clearApiKeyBtn" class="btn-ghost">Use Local Engine</button>
+        <button type="button" id="saveApiKeyBtn" class="btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

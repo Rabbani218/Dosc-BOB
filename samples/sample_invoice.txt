@@ -1,0 +1,24 @@
+INVOICE KOMERSIAL - PT NUSANTARA LOGISTIK DIGITAL
+Nomor Invoice: INV-2026-0842
+Tanggal Terbit: 12 Desember 2026
+Jatuh Tempo: 26 Desember 2026
+Status Pembayaran: Belum Lunas (Pending)
+
+Tagihan Kepada:
+Nama Perusahaan: PT Sinar Karya Mandiri
+PIC: Budi Santoso
+Email: budi.santoso@sinarkarya.co.id
+Telepon: +62 812-3456-7890
+NPWP: 01.234.567.8-091.000
+Alamat: Jl. Jenderal Sudirman Kav. 52, Jakarta Selatan
+
+Rincian Layanan:
+1. Cloud Data Warehouse Setup (Qty: 1, Harga Satuan: Rp 12.500.000, Subtotal: Rp 12.500.000)
+2. Integrasi API ERP & Pipeline ETL (Qty: 2, Harga Satuan: Rp 4.250.000, Subtotal: Rp 8.500.000)
+3. Pelatihan Tim Data Analyst (Qty: 5, Harga Satuan: Rp 750.000, Subtotal: Rp 3.750.000)
+
+Subtotal: Rp 24.750.000
+PPN (11%): Rp 2.722.500
+Total Tagihan: Rp 27.472.500
+
+Catatan: Mohon cantumkan nomor invoice INV-2026-0842 pada berita transfer BCA 829-019-2831 a.n. PT Nusantara Logistik Digital.
